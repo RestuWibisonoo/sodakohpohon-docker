@@ -1,0 +1,29 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Docker (avoid recursive copy)
+docker-compose.yml
+Dockerfile
+.dockerignore
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# Documentation
+README.Docker.md
+*.md
+
+# Tests
+tests/
+phpunit.xml
+
+# Misc
+node_modules/

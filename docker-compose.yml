@@ -1,0 +1,96 @@
+# ============================================================
+# Docker Compose — Sodakoh Pohon
+# Services: app (PHP+Apache), db (MariaDB), phpmyadmin
+# ============================================================
+# Jalankan: docker compose up -d
+# Akses:    http://localhost:8080       (Web App)
+#           http://localhost:8888       (phpMyAdmin)
+# Stop:     docker compose down
+# Reset DB: docker compose down -v && docker compose up -d
+# ============================================================
+
+services:
+  # ── PHP + Apache ──────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sodakohpohon-app
+    ports:
+      - "8080:80"
+    volumes:
+      # Mount source code untuk live-reload saat development
+      - .:/var/www/html
+      # Persistent uploads (agar file upload tidak hilang saat rebuild)
+      - uploads_data:/var/www/html/uploads
+    environment:
+      - DB_HOST=db
+      - DB_USER=root
+      - DB_PASS=sodakoh123
+      - DB_NAME=sodakoh_pohon
+      - BASE_URL=http://localhost:8080
+      - APP_BASE_PATH=
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - sodakoh-net
+
+  # ── MariaDB 10.4 ─────────────────────────────────────────
+  db:
+    image: mariadb:10.4
+    container_name: sodakohpohon-db
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=sodakoh123
+      - MYSQL_DATABASE=sodakoh_pohon
+      - MYSQL_CHARSET=utf8mb4
+      - MYSQL_COLLATION=utf8mb4_general_ci
+    volumes:
+      # Persistent database data
+      - db_data:/var/lib/mysql
+      # Auto-import SQL saat pertama kali (init)
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-psodakoh123"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - sodakoh-net
+
+  # ── phpMyAdmin ────────────────────────────────────────────
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: sodakohpohon-pma
+    ports:
+      - "8888:80"
+    environment:
+      - PMA_HOST=db
+      - PMA_PORT=3306
+      - PMA_USER=root
+      - PMA_PASSWORD=sodakoh123
+      - UPLOAD_LIMIT=50M
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - sodakoh-net
+
+# ── Volumes ───────────────────────────────────────────────
+volumes:
+  db_data:
+    name: sodakohpohon-db-data
+  uploads_data:
+    name: sodakohpohon-uploads
+
+# ── Network ───────────────────────────────────────────────
+networks:
+  sodakoh-net:
+    name: sodakohpohon-network
+    driver: bridge
